@@ -176,7 +176,7 @@ async def require_search_tags_feature(session: AsyncSession, user_id: str) -> No
 | `clients:work` | Раздел «Работа с клиентами»: очередь, карточки, контакты, встречи |
 | `clients:manage` | Всё из `clients:work`, назначение ответственных и настройки раздела |
 
-Выдача — в admin-panel: Поддержка → Сотрудники. Подробнее:
+Выдача — в admin-panel: Клиенты → Сотрудники (`/staff`). Подробнее:
 [password-recovery.md](../integrations/password-recovery.md),
 [client-work.md](./client-work.md).
 

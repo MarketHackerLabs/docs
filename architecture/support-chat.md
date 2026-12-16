@@ -102,7 +102,7 @@ Control: `ping`/`pong`, `subscribe`/`unsubscribe`/`subscribed`, `error`.
 ## Admin UI
 
 - `/support` — инбокс, ответ, теги, приоритет, заметки, лог, claim/transfer/reclaim/unassign
-- `/support/staff` — гранты (модалка), удаление
+- `/staff` (меню «Клиенты → Сотрудники»; `/support/staff` перенаправляет сюда) — гранты всех разделов, сгруппированные по разделам (модалка), удаление
 - `/support/announcements` — CRUD объявлений; одно закреплённое (`is_pinned` + `is_active`) в шапке виджета Portal
 - `/support/settings` — вкладки Telegram | Режим работы (`SupportSettingsNav`)
   - Telegram: флаги в `platform_settings` (токен в env)
