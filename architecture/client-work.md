@@ -5,6 +5,7 @@
 
 Код: `backend/src/markethacker/modules/client_work`, admin-panel — `/clients`.
 Спецификация: [2026-12-16-client-work-design.md](../superpowers/specs/2026-12-16-client-work-design.md).
+Инструкция для сотрудников: [client-work-guide.md](../operations/client-work-guide.md).
 
 Не путать с:
 
