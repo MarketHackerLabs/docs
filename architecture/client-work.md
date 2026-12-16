@@ -158,10 +158,28 @@
 |------|------------|
 | `userId` | UUID клиента |
 | `work` | `stage`, `assigneeId`, `assigneeName`, `nextAction`, `nextActionDueAt`, `closeReason`, `closeComment`, `contactPhone`, `source`, `createdAt` |
-| `client` | Сведения из источников, только чтение: `email`, `fullName`, `registeredAt`, `registrationMethod` (`email` \| `telegram` \| `null` — по записи аудита регистрации), `telegramLinked`, `telegramUsername`, `planDisplayName`, `subscriptionStatus`, `lastLoginAt`, `lastActiveAt`, `lastPaidAt` (последний оплаченный платёж), `firstAiRun` (`{ kind: card_audit \| reviews_analysis \| card_generate, completedAt }` — самый ранний завершённый запуск с результатом, или `null`) |
+| `client` | Сведения из источников, только чтение: `email`, `fullName`, `registeredAt`, `registrationMethod` (`email` \| `telegram` \| `null` — по записи аудита регистрации), `telegramLinked`, `telegramUsername`, `planDisplayName`, `subscriptionStatus`, `planExpiresAt` (конец текущего периода подписки, `null` без подписки), `planOrigin` (см. ниже), `lastLoginAt`, `lastActiveAt`, `lastPaidAt` (последний оплаченный платёж), `firstAiRun` (`{ kind: card_audit \| reviews_analysis \| card_generate, completedAt }` — самый ранний завершённый запуск с результатом, или `null`) |
 | `contacts` | История, новые первыми: `id`, `channel`, `outcome`, `comment`, `contactedAt`, `authorName` |
 | `meetings` | Встречи, поздние первыми: `id`, `startsAt`, `link`, `status`, `outcomeComment` |
 | `canManage` | `true`, если у текущего сотрудника есть `clients:manage` |
+
+`client.planOrigin`: `{ source, promoCode }` или `null`, если подписки нет. Источник
+выводится из данных биллинга при чтении; запись подписок не меняется. Правила проверяются
+по порядку, срабатывает первое:
+
+| `source` | Условие |
+|----------|---------|
+| `promo` | Есть завершённое погашение промокода типа `trial` / `free_period` этого клиента, у которого `completed_at` равно `current_period_start` подписки. `promoCode` — код промокода |
+| `welcome` | `payment_provider = "admin"`, `meta.granted_by = "welcome_subscription"` и есть запись аудита `billing.welcome_subscription.granted` по клиенту не раньше начала текущего периода |
+| `admin` | `payment_provider = "admin"` (в том числе приветственный тариф, который затем продлил администратор) |
+| `paid` | `payment_provider` — `yookassa` или `stripe` |
+| `unknown` | Ни одно правило не подошло |
+
+Пример:
+
+```json
+{ "planExpiresAt": "2027-01-15T09:00:00Z", "planOrigin": { "source": "promo", "promoCode": "START30" } }
+```
 
 ### `POST /admin/clients/{userId}` — «Взять в работу»
 
