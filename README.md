@@ -48,6 +48,7 @@ MarketHacker — платформа для управления продажам
 - [Продуктовые промо](./architecture/product-promotions.md) — баннеры / CTA, placements, targeting
 - [Новости](./architecture/news.md) — редакционный feed, прочтение, admin `news:manage`
 - [Публичный роадмап](./architecture/public-roadmap.md) — CMS-план развития для лендинга, `roadmap:manage`
+- [Работа с клиентами](./architecture/client-work.md) — очередь регистраций, карточка клиента, встречи, `clients:work` / `clients:manage`
 - [Фоновые задачи](./architecture/background-jobs.md)
 - [Parser Service](./architecture/parser.md) — платформа фоновых задач и аналитики
 - [Разработка парсеров](./architecture/parser-development.md) — Kafka, новые парсеры, чеклист деплоя

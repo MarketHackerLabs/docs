@@ -173,9 +173,12 @@ async def require_search_tags_feature(session: AsyncSession, user_id: str) -> No
 | `users:read` | Список и карточка пользователей |
 | `users:password:reset` | Отправить ссылку сброса пароля |
 | `users:mfa:reset` | Сбросить MFA |
+| `clients:work` | Раздел «Работа с клиентами»: очередь, карточки, контакты, встречи |
+| `clients:manage` | Всё из `clients:work`, назначение ответственных и настройки раздела |
 
 Выдача — в admin-panel: Поддержка → Сотрудники. Подробнее:
-[password-recovery.md](../integrations/password-recovery.md).
+[password-recovery.md](../integrations/password-recovery.md),
+[client-work.md](./client-work.md).
 
 Про токены — в [Аутентификации](./authentication.md).
 

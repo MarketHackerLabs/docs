@@ -1,7 +1,7 @@
 # Работа с клиентами: очередь, карточка, контакты, встречи
 
 Дата: 2026-12-16  
-Статус: на согласовании  
+Статус: согласовано, реализовано (описание реализации — `docs/architecture/client-work.md`)  
 Исходное ТЗ: `MarketHacker_ ТЗ на админку для менеджера.md` (корень монорепозитория)
 
 ## Цель
@@ -122,7 +122,7 @@ Check-ограничения: открытая карточка → `next_action
 
 ### `client_work_settings`
 
-Одна строка `id = 1`, паттерн `MeasurementDisputeSettingsService.get_or_create`.
+Одна строка `id = 1`. Чтение строку не создаёт (нет строки — значение по умолчанию), сохранение — `INSERT … ON CONFLICT (id) DO UPDATE`.
 
 | Поле | Тип | По умолчанию | Допустимо |
 |---|---|---|---|
@@ -155,7 +155,7 @@ Check-ограничения: открытая карточка → `next_action
 
 ## Создание карточки при регистрации
 
-1. В `AuthService.register` и `TelegramService._register_telegram_user` после выдачи приветственной подписки вызывается `ClientWorkRegistrationHook.on_self_registration(user_id)` (ленивый импорт, как `_maybe_grant_welcome_subscription`).
+1. В `AuthService.register` и `TelegramService._register_telegram_user` после выдачи приветственной подписки вызывается `create_card_for_self_registration(session, user_id)` через `AuthService._maybe_create_client_work_card` (ленивый импорт, как `_maybe_grant_welcome_subscription`).
 2. Хук делает `INSERT … ON CONFLICT (user_id) DO NOTHING`: этап `new`, шаг «Первый контакт», срок `now + first_contact_hours`, источник `registration`.
 3. Уведомление отправляет cron (см. «Напоминания»), а не задача, поставленная из транзакции регистрации: задача, поставленная до фиксации транзакции, может не увидеть карточку и потерять уведомление. Cron видит только зафиксированные карточки; задержка — до 1 минуты.
 4. Cron: `UPDATE … SET registration_notified_at = now() WHERE source = 'registration' AND registration_notified_at IS NULL … RETURNING …`, затем отправка; при ошибке отправки отметка сбрасывается в null и уведомление уйдёт на следующем проходе.
@@ -210,27 +210,29 @@ Check-ограничения: открытая карточка → `next_action
 | Email, имя, дата регистрации | `users` |
 | Способ регистрации | `audit_logs`: `user.registered` → «По email», `user.registered.telegram` → «Через Telegram», нет записи → не показывается |
 | Telegram | `telegram_accounts.username` (наличие привязки = подтверждённая привязка) |
-| Тариф и статус подписки | `BillingService.get_subscription_with_plan` |
+| Тариф и статус подписки | `AdminRepository.get_subscription_summaries_for_users` (тот же источник, что у списка «Пользователи») |
 | Вход в кабинет | `users.last_login_at`, `users.last_active_at` |
-| Последняя успешная оплата | `billing_payments`, `is_paid = true`, max `processed_at` |
+| Последняя успешная оплата | `billing_payments`, `is_paid = true`, max `coalesce(processed_at, created_at)` |
 | Первый успешный ИИ-запуск | min по `card_audits`, `reviews_analyses`, `card_generations` при `requested_by_user_id = user_id`, `status = 'completed'`, `result is not null`; вид + дата |
 
 ### Индикаторы в `GET /admin/users`
 
-В элемент списка добавляются необязательные поля `clientWorkStage` и `clientWorkLastContactAt` / `clientWorkLastContactChannel` (одним LEFT JOIN к `client_work_cards`). Существующие поля и параметры не меняются.
+В элемент списка добавляются необязательные поля `clientWorkStage` и `clientWorkLastContactAt` / `clientWorkLastContactChannel` (один дополнительный запрос к `client_work_cards` по идентификаторам пользователей страницы). Существующие поля и параметры не меняются.
 
 ### Ошибки (тексты для сотрудника)
+
+Ошибки правил раздела — 400: в проекте `ValidationError` отдаётся с этим кодом. 422 остаётся за ошибками формата запроса (лишние поля, неверные типы).
 
 | Случай | Код | Текст |
 |---|---|---|
 | Нет права | 403 | «Нет доступа к разделу» |
 | Пользователь/карточка не найдены | 404 | «Клиент не найден» |
-| Открытая карточка без шага или срока | 422 | «Укажите следующий шаг и срок» |
-| Новый срок в прошлом (проверяется только при изменении срока) | 422 | «Срок следующего шага должен быть в будущем» |
-| Закрытие без причины / «Другое» без комментария | 422 | «Укажите причину закрытия» / «Опишите причину» |
-| Ссылка встречи не `https://` | 422 | «Ссылка на встречу должна начинаться с https://» |
+| Открытая карточка без шага или срока | 400 | «Укажите следующий шаг и срок» |
+| Новый срок в прошлом (проверяется только при изменении срока) | 400 | «Срок следующего шага должен быть в будущем» |
+| Закрытие без причины / «Другое» без комментария | 400 | «Укажите причину закрытия» / «Опишите причину» |
+| Ссылка встречи не `https://` | 400 | «Ссылка на встречу должна начинаться с https://» |
 | Карточка уже есть / ответственный уже назначен | 409 | «Клиент уже в работе» / «У клиента уже есть ответственный» |
-| Назначение сотрудника без права `clients:work` | 422 | «Этого сотрудника нельзя назначить ответственным» |
+| Назначение сотрудника без права `clients:work` | 400 | «Этого сотрудника нельзя назначить ответственным» |
 
 ## UI (admin-panel)
 
