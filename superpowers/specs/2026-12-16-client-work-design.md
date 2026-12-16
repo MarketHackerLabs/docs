@@ -157,17 +157,18 @@ Check-ограничения: открытая карточка → `next_action
 
 1. В `AuthService.register` и `TelegramService._register_telegram_user` после выдачи приветственной подписки вызывается `ClientWorkRegistrationHook.on_self_registration(user_id)` (ленивый импорт, как `_maybe_grant_welcome_subscription`).
 2. Хук делает `INSERT … ON CONFLICT (user_id) DO NOTHING`: этап `new`, шаг «Первый контакт», срок `now + first_contact_hours`, источник `registration`.
-3. Если строка вставлена — ставится ARQ-задача `notify_client_registration` с `_job_id = "client-work-registration:{user_id}"`.
-4. Задача: `UPDATE … SET registration_notified_at = now() WHERE user_id = … AND registration_notified_at IS NULL RETURNING …`. Если строка не вернулась (нет карточки — транзакция регистрации откатилась, или уже отправлено) — выход без отправки. Иначе — отправка; при ошибке отправки отметка сбрасывается в null и задача падает для повтора ARQ.
+3. Уведомление отправляет cron (см. «Напоминания»), а не задача, поставленная из транзакции регистрации: задача, поставленная до фиксации транзакции, может не увидеть карточку и потерять уведомление. Cron видит только зафиксированные карточки; задержка — до 1 минуты.
+4. Cron: `UPDATE … SET registration_notified_at = now() WHERE source = 'registration' AND registration_notified_at IS NULL … RETURNING …`, затем отправка; при ошибке отправки отметка сбрасывается в null и уведомление уйдёт на следующем проходе.
 
 Текст: «Новая регистрация» + ссылка `{ADMIN_PANEL_URL}/clients/{user_id}`. Контактных данных нет.
 
-## Напоминания (ARQ cron, каждые 5 минут)
+## Уведомления и напоминания (ARQ cron, каждую минуту)
 
 Для каждого события — атомарный захват отметкой `UPDATE … WHERE отметка не выставлена RETURNING`, затем отправка; при ошибке отметка возвращается.
 
 | Событие | Условие | Отметка |
 |---|---|---|
+| Новая регистрация | `source = 'registration'`, отметка не выставлена | `registration_notified_at` |
 | Просрочка шага | открытая, `next_action_due_at < now`, `overdue_notified_due_at is distinct from next_action_due_at` | `overdue_notified_due_at = next_action_due_at` |
 | Встреча через час | `planned`, `starts_at - 1h ≤ now < starts_at` | `reminder_before_sent_at` |
 | Итог встречи не отмечен | `planned`, `starts_at + 1h ≤ now` | `reminder_after_sent_at` |
@@ -261,7 +262,7 @@ Check-ограничения: открытая карточка → `next_action
 
 1. Модуль `backend/src/markethacker/modules/client_work/` (api, application, domain, infrastructure), миграция Alembic, регистрация роутера.
 2. Хук в двух путях самостоятельной регистрации.
-3. ARQ-задача уведомления о регистрации и cron напоминаний; настройка темы служебного бота.
+3. ARQ cron уведомлений о регистрации и напоминаний; настройка темы служебного бота.
 4. Права `clients:work`, `clients:manage`.
 5. Индикаторы в `GET /admin/users`.
 6. admin-panel: меню, очередь, карточка, настройки, индикаторы в списке пользователей, ссылка из карточки пользователя, подписи прав.
@@ -280,9 +281,9 @@ Check-ограничения: открытая карточка → `next_action
 
 1. Unit: правила этапов (открытая без шага, закрытие без причины, очистка шага при «Активирован»/«Закрыт»); границы «На сегодня»/«Просрочено» по Москве; валидация ссылки и телефона.
 2. Integration (testcontainers):
-   - регистрация по email и через Telegram создаёт одну карточку; повторный вызов хука не создаёт вторую и не ставит вторую задачу;
+   - регистрация по email и через Telegram создаёт одну карточку; повторный вызов хука не создаёт вторую;
    - регистрация по приглашению карточку не создаёт;
-   - задача уведомления отправляет одно сообщение при повторном запуске (клиент Telegram подменён);
+   - повторный проход cron не отправляет второе уведомление о регистрации (клиент Telegram подменён);
    - cron: одна просрочка на срок, новая после переноса; напоминания встречи по одному разу;
    - права: без `clients:work` — 403; `clients:work` не может назначить другого ответственного; эндпоинты не меняют биллинг и роли;
    - `GET /admin/users` возвращает индикаторы.
